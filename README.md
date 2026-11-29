@@ -68,5 +68,9 @@ The script validates modDesc source references, localization files and dynamical
 
 Target platform is Farming Simulator 25 on PC/Mac. Multiplayer and dedicated-server support are design goals, not certified until tested in-game. Console script-mod support is not promised.
 
+## Contributors
+
+- [Codex](https://github.com/codex)
+
 ## License
 MIT. See LICENSE.
