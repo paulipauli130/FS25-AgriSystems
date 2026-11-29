@@ -2,6 +2,7 @@
 -- lua Testing/Model_Tests/Run_Spray_Hygiene.lua
 
 dofile("Spray_Hygiene/scripts/core/SprayerCondition.lua")
+dofile("Spray_Hygiene/scripts/core/Config.lua")
 dofile("Spray_Hygiene/scripts/core/SprayerCleaning.lua")
 dofile("Spray_Hygiene/scripts/core/SprayDrift.lua")
 dofile("Spray_Hygiene/scripts/core/FieldContamination.lua")
@@ -36,6 +37,18 @@ cleaning=root.SprayerCleaning.addResidue(cleaning,"tank","herbicide",0.8)
 cleaning=root.SprayerCleaning.cleanCompartment(cleaning,"tank",0.5)
 near(cleaning.residues.tank.herbicide,0.4)
 near(root.SprayerCleaning.getCarryOver(cleaning,"fertilizer",{herbicide={fertilizer=0.5}}),0.2)
+
+local cleaningConfig=root.Config.createDefaults()
+local staged, action=root.SprayerCleaning.startAction(cleaning,"rinseTank",cleaningConfig,5)
+assert(action ~= nil and staged.activeAction ~= nil)
+near(root.SprayerCleaning.getActionCost(action),2)
+local rejected=root.SprayerCleaning.startAction(staged,"flushLines",cleaningConfig,5)
+assert(rejected.activeAction.name=="rinseTank")
+staged=root.SprayerCleaning.advanceAction(staged,29999,cleaningConfig)
+assert(staged.activeAction ~= nil)
+staged, action=root.SprayerCleaning.advanceAction(staged,1,cleaningConfig)
+assert(action ~= nil and staged.activeAction == nil)
+near(staged.residues.tank.herbicide,0.2)
 
 local drift=root.SprayDrift.evaluate({windSpeedMps=8,dropletSizeMicron=100,boomHeightM=2,windToDirectionX=1,windToDirectionZ=0})
 near(drift.risk,1)

@@ -3,6 +3,11 @@ AgriSystemsSprayHygiene.SprayerCleaning = {}
 
 local Cleaning = AgriSystemsSprayHygiene.SprayerCleaning
 local COMPARTMENTS = {"tank", "lines", "filters"}
+local ACTIONS = {
+    rinseTank = {compartment = "tank", effectivenessKey = "rinseEffectiveness"},
+    flushLines = {compartment = "lines", effectivenessKey = "flushEffectiveness"},
+    cleanFilters = {compartment = "filters", effectivenessKey = "filterEffectiveness"}
+}
 
 local function clamp(value, minimum, maximum, fallback)
     if type(value) ~= "number" or value ~= value or value == math.huge or value == -math.huge then
@@ -33,7 +38,8 @@ function Cleaning.createState()
             tank = {},
             lines = {},
             filters = {}
-        }
+        },
+        activeAction = nil
     }
 end
 
@@ -46,8 +52,75 @@ function Cleaning.validateState(candidate)
     for _, compartment in ipairs(COMPARTMENTS) do
         state.residues[compartment] = copyResidues(candidate.residues[compartment])
     end
+    if type(candidate.activeAction) == "table" and ACTIONS[candidate.activeAction.name] ~= nil then
+        state.activeAction = {
+            name = candidate.activeAction.name,
+            remainingMs = math.floor(clamp(candidate.activeAction.remainingMs, 0, 600000, 0)),
+            durationMs = math.floor(clamp(candidate.activeAction.durationMs, 1, 600000, 1)),
+            farmId = math.floor(clamp(candidate.activeAction.farmId, 0, 65535, 0))
+        }
+    end
 
     return state
+end
+
+function Cleaning.getActionNames()
+    return {"rinseTank", "flushLines", "cleanFilters"}
+end
+
+function Cleaning.getActionDefinition(actionName, config)
+    local action = ACTIONS[actionName]
+    local cleaning = type(config) == "table" and config.cleaning or nil
+    if action == nil or type(cleaning) ~= "table" then
+        return nil
+    end
+
+    local durationKey = actionName .. "DurationMs"
+    local waterKey = actionName .. "WaterLiters"
+    local agentKey = actionName .. "AgentCost"
+    return {
+        name = actionName,
+        compartment = action.compartment,
+        effectiveness = clamp(cleaning[action.effectivenessKey], 0, 1, 0),
+        durationMs = math.floor(clamp(cleaning[durationKey], 1000, 600000, 1000)),
+        waterLiters = clamp(cleaning[waterKey], 0, 10000, 0),
+        agentCost = clamp(cleaning[agentKey], 0, 100000, 0),
+        waterCostPerLiter = clamp(cleaning.waterCostPerLiter, 0, 100, 0)
+    }
+end
+
+function Cleaning.getActionCost(action)
+    if type(action) ~= "table" then return 0 end
+    return math.max(0, (action.waterLiters or 0) * (action.waterCostPerLiter or 0) + (action.agentCost or 0))
+end
+
+function Cleaning.startAction(state, actionName, config, farmId)
+    local result = Cleaning.validateState(state)
+    if result.activeAction ~= nil then return result, nil end
+    local action = Cleaning.getActionDefinition(actionName, config)
+    if action == nil then return result, nil end
+    result.activeAction = {
+        name = action.name,
+        remainingMs = action.durationMs,
+        durationMs = action.durationMs,
+        farmId = math.floor(clamp(farmId, 0, 65535, 0))
+    }
+    return result, action
+end
+
+function Cleaning.advanceAction(state, elapsedMs, config)
+    local result = Cleaning.validateState(state)
+    local active = result.activeAction
+    if active == nil then return result, nil end
+    active.remainingMs = math.max(0, active.remainingMs - math.floor(clamp(elapsedMs, 0, 60000, 0)))
+    if active.remainingMs > 0 then return result, nil end
+
+    local action = Cleaning.getActionDefinition(active.name, config)
+    result.activeAction = nil
+    if action ~= nil then
+        result = Cleaning.cleanCompartment(result, action.compartment, action.effectiveness)
+    end
+    return result, action
 end
 
 function Cleaning.addResidue(state, compartment, productClass, amount)

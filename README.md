@@ -8,7 +8,7 @@ The project contains two independent FS25 script mods. Each mod is designed to i
 
 > **Project status: Early implementation**
 >
-> Spray & Hygiene has four pure gameplay models, a Sprayer-only specialization, per-vehicle state persistence, savegame-specific host settings, an initial server-to-client snapshot and incremental dirty-state update-stream callbacks. Farm Biosecurity has disease, quarantine, hygiene and score models, a husbandry specialization, subtype cohorts, per-placeable persistence, hourly progression and an initial state snapshot. Engine-facing code has not yet been validated in FS25 gameplay. The latest CI build passes; multiplayer update-stream behavior still requires an in-game test. No public release is available.
+> Spray & Hygiene has four pure gameplay models, a Sprayer-only specialization, persistent/replicated timed cleaning actions, savegame-specific host settings, an initial server-to-client snapshot and incremental dirty-state update-stream callbacks. Farm Biosecurity has disease, quarantine, hygiene and score models, a husbandry specialization, subtype cohorts, per-placeable persistence, hourly progression and an initial state snapshot. Engine-facing code has not yet been validated in FS25 gameplay. The latest CI build passes; multiplayer behavior still requires an in-game test. No public release is available.
 
 ## Projects
 
@@ -32,7 +32,7 @@ Logical cohorts are aggregated by configured animal subtype within each husbandr
 | Area | Status |
 |---|---|
 | Public API research and specifications | Complete at source-review level |
-| Spray & Hygiene gameplay models | Implemented; not engine-integrated |
+| Spray & Hygiene gameplay models | Implemented; cleaning-action model executed locally |
 | Spray & Hygiene specialization/save/network foundation | Implemented in source; runtime test pending |
 | Farm Biosecurity gameplay models and state store | Implemented |
 | Farm Biosecurity placeable persistence/hourly progression/snapshot | Early implementation; runtime test pending |
