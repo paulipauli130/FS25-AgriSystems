@@ -99,6 +99,24 @@ function Page:onClickWearRate()
     if self.txtSettingsStatus ~= nil then self.txtSettingsStatus:setText(g_i18n:getText("ags_settings_saved_on_save")) end
 end
 
+function Page:requestCleaningAction(actionName)
+    local vehicle = self._lastSelectedSprayer
+    if vehicle == nil or AgriSystemsCleaningActionEvent == nil then return end
+    AgriSystemsCleaningActionEvent.sendEvent(vehicle, actionName)
+end
+
+function Page:onClickRinseTank()
+    self:requestCleaningAction("rinseTank")
+end
+
+function Page:onClickFlushLines()
+    self:requestCleaningAction("flushLines")
+end
+
+function Page:onClickCleanFilters()
+    self:requestCleaningAction("cleanFilters")
+end
+
 local function formatPercent(value)
     if type(value) ~= "number" then return "-" end
     return string.format("%.1f %%", value):gsub("%.", ",")
@@ -278,5 +296,11 @@ function Page:refresh()
         residueTotal = AgriSystemsSprayHygiene.SprayerCleaning.getTotalResidue(cleaning)
     end
     if self.txtResidues ~= nil then self.txtResidues:setText(formatAmount(residueTotal)) end
-    if self.txtStatus ~= nil then self.txtStatus:setText(g_i18n:getText("ags_menu_status_live_wear")) end
+    local active = cleaning.activeAction
+    if self.txtStatus ~= nil and active ~= nil then
+        local seconds = math.ceil((active.remainingMs or 0) / 1000)
+        self.txtStatus:setText(string.format(g_i18n:getText("ags_cleaning_in_progress"), seconds))
+    elseif self.txtStatus ~= nil then
+        self.txtStatus:setText(g_i18n:getText("ags_menu_status_live_wear"))
+    end
 end

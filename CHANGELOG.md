@@ -1,5 +1,12 @@
 # Changelog
 
+## [Spray & Hygiene 1.1.0.0] - 2026-11-29
+
+- Added three server-authoritative, timed sprayer-cleaning stages: tank rinse, line flush and filter/nozzle cleaning.
+- Persisted and replicated bounded action progress and completed residue reduction through the existing vehicle dirty-state path.
+- Charged configured water-service and cleaning-agent costs without changing vanilla sprayer fill levels or work-area parameters.
+- Added model coverage for action progression, costs and rejection of concurrent cleaning actions.
+
 ## [Unreleased]
 - Continue FS25 runtime integration and validation.
 

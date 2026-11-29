@@ -16,7 +16,7 @@ Config.DEFAULTS = {
     modules = {
         sprayDrift = false,
         sprayerEngineering = false,
-        sprayerCleaning = false,
+        sprayerCleaning = true,
         fieldContamination = false
     },
     drift = {
@@ -31,7 +31,18 @@ Config.DEFAULTS = {
     },
     cleaning = {
         rinseEffectiveness = 0.5,
-        flushEffectiveness = 0.75
+        flushEffectiveness = 0.75,
+        filterEffectiveness = 0.9,
+        rinseTankDurationMs = 30000,
+        flushLinesDurationMs = 45000,
+        cleanFiltersDurationMs = 60000,
+        rinseTankWaterLiters = 100,
+        flushLinesWaterLiters = 150,
+        cleanFiltersWaterLiters = 40,
+        rinseTankAgentCost = 0,
+        flushLinesAgentCost = 25,
+        cleanFiltersAgentCost = 60,
+        waterCostPerLiter = 0.02
     },
     contamination = {
         transferRate = 0.01,
@@ -82,7 +93,18 @@ function Config.createDefaults()
         },
         cleaning = {
             rinseEffectiveness = defaults.cleaning.rinseEffectiveness,
-            flushEffectiveness = defaults.cleaning.flushEffectiveness
+            flushEffectiveness = defaults.cleaning.flushEffectiveness,
+            filterEffectiveness = defaults.cleaning.filterEffectiveness,
+            rinseTankDurationMs = defaults.cleaning.rinseTankDurationMs,
+            flushLinesDurationMs = defaults.cleaning.flushLinesDurationMs,
+            cleanFiltersDurationMs = defaults.cleaning.cleanFiltersDurationMs,
+            rinseTankWaterLiters = defaults.cleaning.rinseTankWaterLiters,
+            flushLinesWaterLiters = defaults.cleaning.flushLinesWaterLiters,
+            cleanFiltersWaterLiters = defaults.cleaning.cleanFiltersWaterLiters,
+            rinseTankAgentCost = defaults.cleaning.rinseTankAgentCost,
+            flushLinesAgentCost = defaults.cleaning.flushLinesAgentCost,
+            cleanFiltersAgentCost = defaults.cleaning.cleanFiltersAgentCost,
+            waterCostPerLiter = defaults.cleaning.waterCostPerLiter
         },
         contamination = {
             transferRate = defaults.contamination.transferRate,
@@ -125,6 +147,13 @@ function Config.validate(candidate)
     if type(candidate.cleaning) == "table" then
         result.cleaning.rinseEffectiveness = clampNumber(candidate.cleaning.rinseEffectiveness, 0, 1, result.cleaning.rinseEffectiveness)
         result.cleaning.flushEffectiveness = clampNumber(candidate.cleaning.flushEffectiveness, 0, 1, result.cleaning.flushEffectiveness)
+        result.cleaning.filterEffectiveness = clampNumber(candidate.cleaning.filterEffectiveness, 0, 1, result.cleaning.filterEffectiveness)
+        for _, actionName in ipairs({"rinseTank", "flushLines", "cleanFilters"}) do
+            result.cleaning[actionName .. "DurationMs"] = math.floor(clampNumber(candidate.cleaning[actionName .. "DurationMs"], 1000, 600000, result.cleaning[actionName .. "DurationMs"]))
+            result.cleaning[actionName .. "WaterLiters"] = clampNumber(candidate.cleaning[actionName .. "WaterLiters"], 0, 10000, result.cleaning[actionName .. "WaterLiters"])
+            result.cleaning[actionName .. "AgentCost"] = clampNumber(candidate.cleaning[actionName .. "AgentCost"], 0, 100000, result.cleaning[actionName .. "AgentCost"])
+        end
+        result.cleaning.waterCostPerLiter = clampNumber(candidate.cleaning.waterCostPerLiter, 0, 100, result.cleaning.waterCostPerLiter)
     end
 
     if type(candidate.contamination) == "table" then

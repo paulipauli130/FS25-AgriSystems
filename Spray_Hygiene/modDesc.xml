@@ -2,7 +2,7 @@
 <modDesc descVersion="116">
     <author>Paul</author>
     <iconFilename>icon_FS25_AgriSystems_SprayHygiene.dds</iconFilename>
-    <version>1.0.1.0</version>
+    <version>1.1.0.0</version>
     <title>
         <en>AgriSystems Spray &amp; Hygiene</en>
         <de>AgriSystems Spritzen &amp; Hygiene</de>
@@ -10,15 +10,17 @@
     <description>
         <en><![CDATA[AgriSystems Spray & Hygiene adds equipment condition, operating wear and calibration tracking to compatible sprayers. The in-game menu displays sprayer data and host settings.
 
-Changelog 1.0.1.0:
-- Added incremental server-to-client synchronization for sprayer condition and cleaning state.
-- Improved bounded state snapshots for multiplayer updates.
+Changelog 1.1.0.0:
+- Added server-authoritative timed tank, line and filter/nozzle cleaning actions.
+- Added persistent/replicated cleaning progress and bounded residue reduction.
+- Water service and cleaning-agent costs are charged without changing native sprayer fill use.
 ]]></en>
         <de><![CDATA[AgriSystems Spritzen & Hygiene ergänzt kompatible Spritzgeräte um Zustands-, Verschleiß- und Kalibrierungsmodelle. Das Spielmenü zeigt Gerätedaten und Host-Einstellungen.
 
-Changelog 1.0.1.0:
-- Ergänzt inkrementelle Synchronisierung von Gerätezustand und Reinigungsdaten vom Server zu Clients.
-- Begrenzt und vereinheitlicht die Zustandsdaten für Multiplayer-Updates.
+Changelog 1.1.0.0:
+- Serverseitige zeitgesteuerte Tank-, Leitungs- und Filter/Düsen-Reinigungen ergänzt.
+- Reinigungsfortschritt und begrenzter Rückstandsabbau werden gespeichert und repliziert.
+- Wasser-Service- und Reinigungsmittelkosten ändern nicht den nativen Spritztankverbrauch.
 ]]></de>
     </description>
     <multiplayer supported="true"/>
@@ -28,6 +30,7 @@ Changelog 1.0.1.0:
         <sourceFile filename="scripts/core/Config.lua"/>
         <sourceFile filename="scripts/core/SprayerCondition.lua"/>
         <sourceFile filename="scripts/core/SprayerCleaning.lua"/>
+        <sourceFile filename="scripts/events/AgriSystemsCleaningActionEvent.lua"/>
         <sourceFile filename="scripts/core/SprayDrift.lua"/>
         <sourceFile filename="scripts/core/FieldContamination.lua"/>
         <sourceFile filename="scripts/core/StateStore.lua"/>

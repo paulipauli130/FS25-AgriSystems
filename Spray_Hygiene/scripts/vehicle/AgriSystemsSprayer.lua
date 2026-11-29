@@ -64,6 +64,15 @@ local function writeState(streamId, spec)
         streamWriteString(streamId, residue.productClass)
         streamWriteFloat32(streamId, residue.amount)
     end
+
+    local active = spec.cleaning.activeAction
+    streamWriteBool(streamId, active ~= nil)
+    if active ~= nil then
+        streamWriteString(streamId, active.name)
+        streamWriteUIntN(streamId, math.floor(safeNumber(active.remainingMs, 0, 600000, 0)), 20)
+        streamWriteUIntN(streamId, math.floor(safeNumber(active.durationMs, 1, 600000, 1)), 20)
+        streamWriteUIntN(streamId, math.floor(safeNumber(active.farmId, 0, 65535, 0)), 16)
+    end
 end
 
 local function readState(streamId, spec)
@@ -95,6 +104,14 @@ local function readState(streamId, spec)
             cleaning.residues[compartment][productClass] = safeNumber(amount, 0, 1, 0)
         end
     end
+    if streamReadBool(streamId) then
+        cleaning.activeAction = {
+            name = streamReadString(streamId),
+            remainingMs = streamReadUIntN(streamId, 20),
+            durationMs = streamReadUIntN(streamId, 20),
+            farmId = streamReadUIntN(streamId, 16)
+        }
+    end
     spec.cleaning = AgriSystemsSprayHygiene.SprayerCleaning.validateState(cleaning)
 end
 
@@ -121,12 +138,21 @@ function Spec.initSpecialization()
     schema:register(XMLValueType.STRING, base .. ".residue(?)#compartment", "Residue compartment")
     schema:register(XMLValueType.STRING, base .. ".residue(?)#productClass", "Residue product class")
     schema:register(XMLValueType.FLOAT, base .. ".residue(?)#amount", "Residue amount")
+    schema:register(XMLValueType.STRING, base .. ".activeAction#name", "Active cleaning action")
+    schema:register(XMLValueType.INT, base .. ".activeAction#remainingMs", "Active cleaning action remaining time")
+    schema:register(XMLValueType.INT, base .. ".activeAction#durationMs", "Active cleaning action duration")
+    schema:register(XMLValueType.INT, base .. ".activeAction#farmId", "Active cleaning action farm")
     Vehicle.xmlSchemaSavegame:setXMLSpecializationType()
+end
+
+function Spec.registerFunctions(vehicleType)
+    SpecializationUtil.registerFunction(vehicleType, "requestAgriSystemsCleaningAction", Spec.requestAgriSystemsCleaningAction)
 end
 
 function Spec.registerEventListeners(vehicleType)
     SpecializationUtil.registerEventListener(vehicleType, "onLoad", Spec)
     SpecializationUtil.registerEventListener(vehicleType, "onEndWorkAreaProcessing", Spec)
+    SpecializationUtil.registerEventListener(vehicleType, "onUpdateTick", Spec)
     SpecializationUtil.registerEventListener(vehicleType, "onWriteStream", Spec)
     SpecializationUtil.registerEventListener(vehicleType, "onReadStream", Spec)
     SpecializationUtil.registerEventListener(vehicleType, "onWriteUpdateStream", Spec)
@@ -140,6 +166,7 @@ function Spec:onLoad(savegame)
     spec.cleaning = AgriSystemsSprayHygiene.SprayerCleaning.createState()
     spec.successfulWorkCycles = 0
     spec.lastWorkUpdateMs = 0
+    spec.lastCleaningReplicationMs = 0
     spec.dirtyFlag = type(self.getNextDirtyFlag) == "function" and self:getNextDirtyFlag() or nil
 
     Logging.info(string.format(
@@ -197,7 +224,78 @@ function Spec:onLoad(savegame)
             residueState.residues[compartment][productClass] = safeNumber(amount, 0, 1, 0)
         end
     end
+    if xmlFile:hasProperty(base .. ".activeAction") then
+        residueState.activeAction = {
+            name = xmlFile:getValue(base .. ".activeAction#name", ""),
+            remainingMs = xmlFile:getValue(base .. ".activeAction#remainingMs", 0),
+            durationMs = xmlFile:getValue(base .. ".activeAction#durationMs", 1),
+            farmId = xmlFile:getValue(base .. ".activeAction#farmId", 0)
+        }
+    end
     spec.cleaning = AgriSystemsSprayHygiene.SprayerCleaning.validateState(residueState)
+end
+
+local function getRequestFarmId(vehicle, connection)
+    local ownerFarmId = type(vehicle.getOwnerFarmId) == "function" and vehicle:getOwnerFarmId() or 0
+    if connection == nil then
+        return ownerFarmId
+    end
+    local mission = g_currentMission
+    local users = mission ~= nil and mission.userManager or nil
+    local user = users ~= nil and users:getUserByConnection(connection) or nil
+    if user == nil or user.farmId ~= ownerFarmId then
+        return nil
+    end
+    return ownerFarmId
+end
+
+-- Called only by the network event. The server recomputes the plan and cost;
+-- neither a client-provided duration nor residue value can affect the result.
+function Spec:requestAgriSystemsCleaningAction(actionName, connection)
+    if not self.isServer then return false end
+    local config = AgriSystemsSprayHygiene ~= nil and AgriSystemsSprayHygiene.CONFIG or nil
+    local spec = self[SPEC_TABLE_NAME]
+    if config == nil or config.enabled == false or config.modules == nil
+        or config.modules.sprayerCleaning ~= true or spec == nil then
+        return false
+    end
+    local spraySpec = self.spec_sprayer
+    if spraySpec ~= nil and spraySpec.workAreaParameters ~= nil and spraySpec.workAreaParameters.isActive == true then
+        return false
+    end
+    local farmId = getRequestFarmId(self, connection)
+    if farmId == nil then return false end
+    local updated, action = AgriSystemsSprayHygiene.SprayerCleaning.startAction(spec.cleaning, actionName, config, farmId)
+    if action == nil then return false end
+    local cost = AgriSystemsSprayHygiene.SprayerCleaning.getActionCost(action)
+    local mission = g_currentMission
+    if mission == nil or type(mission.getMoney) ~= "function" or mission:getMoney(farmId) < cost then
+        return false
+    end
+    if cost > 0 then
+        if g_farmManager ~= nil and type(g_farmManager.updateFarmStats) == "function" then
+            g_farmManager:updateFarmStats(farmId, "expenses", cost)
+        end
+        mission:addMoney(-cost, farmId, MoneyType.VEHICLE_RUNNING_COSTS, true)
+    end
+    spec.cleaning = updated
+    markStateDirty(self, spec)
+    return true
+end
+
+function Spec:onUpdateTick(dt)
+    if not self.isServer then return end
+    local config = AgriSystemsSprayHygiene ~= nil and AgriSystemsSprayHygiene.CONFIG or nil
+    local spec = self[SPEC_TABLE_NAME]
+    if config == nil or spec == nil or spec.cleaning == nil or spec.cleaning.activeAction == nil then return end
+    local wasActive = spec.cleaning.activeAction ~= nil
+    local updated = AgriSystemsSprayHygiene.SprayerCleaning.advanceAction(spec.cleaning, dt, config)
+    spec.cleaning = updated
+    spec.lastCleaningReplicationMs = spec.lastCleaningReplicationMs + safeNumber(dt, 0, 60000, 0)
+    if spec.lastCleaningReplicationMs >= 500 or (wasActive and updated.activeAction == nil) then
+        spec.lastCleaningReplicationMs = 0
+        markStateDirty(self, spec)
+    end
 end
 
 -- Observe the native callback only. Do not modify workAreaParameters or fill usage.
@@ -328,5 +426,13 @@ function Spec:saveToXMLFile(xmlFile, key, usedModNames)
             xmlFile:setValue(residueKey .. "#amount", amount)
             index = index + 1
         end
+    end
+    local active = spec.cleaning.activeAction
+    if active ~= nil then
+        local actionKey = base .. ".activeAction"
+        xmlFile:setValue(actionKey .. "#name", active.name)
+        xmlFile:setValue(actionKey .. "#remainingMs", active.remainingMs)
+        xmlFile:setValue(actionKey .. "#durationMs", active.durationMs)
+        xmlFile:setValue(actionKey .. "#farmId", active.farmId)
     end
 end

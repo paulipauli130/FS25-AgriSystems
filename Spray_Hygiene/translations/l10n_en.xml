@@ -24,5 +24,10 @@
         <text name="ags_settings_host_only" text="Only the host can change these settings"/>
         <text name="ags_settings_session_only" text="Setting applies until this game session ends"/>
         <text name="ags_settings_saved_on_save" text="Settings are saved with the current savegame"/>
+        <text name="ags_cleaning_title" text="Sprayer cleaning"/>
+        <text name="ags_cleaning_rinse_tank" text="Rinse tank"/>
+        <text name="ags_cleaning_flush_lines" text="Flush lines"/>
+        <text name="ags_cleaning_clean_filters" text="Clean filters/nozzles"/>
+        <text name="ags_cleaning_in_progress" text="Cleaning in progress (%d s remaining)"/>
     </texts>
 </l10n>
